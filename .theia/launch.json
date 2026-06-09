@@ -1,0 +1,46 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "collector_CC1352P_2_LAUNCHXL_freertos_ticlang",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "collector_CC1352P_2_LAUNCHXL_freertos_ticlang",
+                "resourceId": "/collector_CC1352P_2_LAUNCHXL_freertos_ticlang"
+            },
+            "debuggerSettings": {
+                "targetConfigs/CC2652P1F.ccxml": {
+                    "Texas Instruments XDS110 USB Debug Probe/Cortex_M4_0": {
+                        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n<PropertyValues>\n\n  <property id=\"FlashFiles\">\n    <curValue></curValue>\n  </property>\n\n</PropertyValues>\n"
+                    }
+                }
+            }
+        },
+        {
+            "name": "collector_CC1352P_2_LAUNCHXL_freertos_ticlang (1)",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "collector_CC1352P_2_LAUNCHXL_freertos_ticlang",
+                "resourceId": "/collector_CC1352P_2_LAUNCHXL_freertos_ticlang/Release"
+            }
+        },
+        {
+            "name": "sensor_CC1352P_2_LAUNCHXL_freertos_ticlang",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "sensor_CC1352P_2_LAUNCHXL_freertos_ticlang",
+                "resourceId": "/sensor_CC1352P_2_LAUNCHXL_freertos_ticlang"
+            },
+            "debuggerSettings": {
+                "targetConfigs/CC2652P1F.ccxml": {
+                    "Texas Instruments XDS110 USB Debug Probe/Cortex_M4_0": {
+                        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n<PropertyValues/>\n"
+                    }
+                }
+            }
+        }
+    ]
+}
