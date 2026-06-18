@@ -27,6 +27,24 @@
 #include "util_timer.h"
 #include <semaphore.h>
 
+/* Sensor drivers + buses, mirroring empty.c's mainThread setup. */
+#include <ti/drivers/GPIO.h>
+#include <ti/drivers/I2C.h>
+#include <ti/drivers/UART2.h>
+#include <ti/drivers/ADC.h>
+
+#include "ti_drivers_config.h"
+#include "sensors/abp2.h"
+#include "sensors/abp2a.h"
+#include "sensors/bme690.h"
+#include "sensors/hsc.h"
+#include "sensors/hyt939p.h"
+#include "sensors/ms5803.h"
+#include "sensors/sdp33.h"
+#include "sensors/sts41a.h"
+#include "sensors/tmp117.h"
+#include "uart_helper.h"
+
 /* jdllc.c (from the sensor example) references this stats struct, which the
    stock sensor.c used to define. We replaced sensor.c, so define it here so
    JDLLC links. JDLLC only writes to it; nothing here reads it. */
@@ -266,6 +284,24 @@ static uint8_t        snd_handle    = 0;
 static ClockP_Struct  snd_clkStruct;
 static ClockP_Handle  snd_clkHandle = NULL;
 
+/* Sensor objects, static to keep them off the process-call stack. */
+static hsc_sensor_t     hsc_sensor;
+static abp2_sensor_t    abp2_sensor;
+static hyt939p_sensor_t hyt_sensor;
+static ms5803_sensor_t  ms5803_sensor;
+static sdp33_sensor_t   sdp33_sensor;
+static sts41a_sensor_t  sts41a_sensor;
+static tmp117_sensor_t  tmp117_sensor;
+static bme690_sensor_t  bme690_sensor;
+static abp2a_sensor_t   abp2a_sensor;
+
+/* Shared bus/UART handles for the sensors. */
+static I2C_Handle  snd_i2c  = NULL;
+static UART2_Handle snd_uart = NULL;
+static ADC_Handle  snd_adc  = NULL;
+
+static bool snd_sensorsReady = false;
+
 static void snd_dataCnfCB(ApiMac_mcpsDataCnf_t *pDataCnf);
 static void snd_clockCb(uintptr_t arg);
 static void snd_joinedCB(ApiMac_deviceDescriptor_t *pDevInfo,
@@ -276,6 +312,8 @@ static void snd_disassocCnfCB(ApiMac_sAddrExt_t *extAddress,
                               ApiMac_status_t status);
 static void snd_stateChangeCB(Jdllc_states_t state);
 static void snd_send(void);
+static void snd_sensorsInit(void);
+static void snd_sensorsService(void);
 
 static ApiMac_callbacks_t snd_macCallbacks =
 {
@@ -330,8 +368,137 @@ void Subg_init(void)
     Util_setEvent(&Subg_events, SUBG_START_EVT);
 }
 
+/* Bring up the buses and every sensor exactly once. Mirrors the setup that
+   used to live in empty.c's mainThread. Safe to call repeatedly: the guard
+   makes all but the first call a no-op. */
+static void snd_sensorsInit(void)
+{
+    if(snd_sensorsReady)
+    {
+        return;
+    }
+
+    GPIO_init();
+    I2C_init();
+    ADC_init();
+
+    /* Configure LED pin once; other modules may toggle it later. */
+    GPIO_setConfig(CONFIG_GPIO_LED_0, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+
+    /* UART first so startup/error messages can be reported. */
+    snd_uart = uart_helper_init(CONFIG_UART2_0, 115200U);
+
+    I2C_Params i2c_params;
+    I2C_Params_init(&i2c_params);
+    i2c_params.bitRate = I2C_100kHz;
+    snd_i2c = I2C_open(CONFIG_I2C_0, &i2c_params);
+
+    ADC_Params adc_params;
+    ADC_Params_init(&adc_params);
+    snd_adc = ADC_open(CONFIG_ADC_0, &adc_params);
+
+    if((snd_uart == NULL) || (snd_i2c == NULL) || (snd_adc == NULL))
+    {
+        /* Without buses there is nothing to sample; leave sensors unready
+           so the radio half keeps running and we don't dereference NULL. */
+        return;
+    }
+
+    /* Bind shared protocol handles to each sensor object. */
+    hsc_init(&hsc_sensor, snd_i2c, snd_uart);
+    abp2_init(&abp2_sensor, snd_i2c, snd_uart);
+    // ms5803_init(&ms5803_sensor, snd_i2c, snd_uart);
+    sdp33_init(&sdp33_sensor, snd_i2c, snd_uart);
+    hyt939p_init(&hyt_sensor, snd_i2c, snd_uart, 0x31);
+    sts41a_init(&sts41a_sensor, snd_i2c, snd_uart, STS41A_I2C_ADDR_B);
+    tmp117_init(&tmp117_sensor, snd_i2c, snd_uart);
+    bme690_init(&bme690_sensor, snd_i2c, snd_uart);
+    abp2a_init(&abp2a_sensor, snd_adc, snd_uart);
+
+    /* One filter per primary modality, exactly once at startup. */
+    sensor_filter_init(&hsc_sensor.pressure_filter, NULL);
+    sensor_filter_init(&hsc_sensor.temperature_filter, NULL);
+
+    sensor_filter_init(&abp2_sensor.differential_pressure_filter, NULL);
+    sensor_filter_init(&abp2_sensor.temperature_filter, NULL);
+    sensor_filter_init(&abp2_sensor.pressure_percent_filter, NULL);
+
+    // sensor_filter_init(&ms5803_sensor.pressure_filter, NULL);
+    // sensor_filter_init(&ms5803_sensor.temperature_filter, NULL);
+
+    sensor_filter_init(&sdp33_sensor.differential_pressure_filter, NULL);
+    sensor_filter_init(&sdp33_sensor.temperature_filter, NULL);
+
+    sensor_filter_init(&sts41a_sensor.temperature_filter, NULL);
+
+    sensor_filter_init(&hyt_sensor.relative_humidity_filter, NULL);
+    sensor_filter_init(&hyt_sensor.temperature_filter, NULL);
+
+    sensor_filter_init(&tmp117_sensor.temperature_filter, NULL);
+
+    sensor_filter_init(&bme690_sensor.pressure_filter, NULL);
+    sensor_filter_init(&bme690_sensor.temperature_filter, NULL);
+    sensor_filter_init(&bme690_sensor.relative_humidity_filter, NULL);
+    sensor_filter_init(&bme690_sensor.gas_resistance_filter, NULL);
+
+    sensor_filter_init(&abp2a_sensor.pressure_filter, NULL);
+    sensor_filter_init(&abp2a_sensor.pressure_percent_filter, NULL);
+
+    /* Prime the first conversion for request/response sensors. */
+    abp2_write(&abp2_sensor);
+    bme690_write(&bme690_sensor);
+    hyt939p_write(&hyt_sensor);
+
+    snd_sensorsReady = true;
+}
+
+/* One read/log/start-next-conversion pass over all active sensors. Mirrors
+   the body of empty.c's while(1) loop, minus the blocking usleep -- cadence
+   here is driven by the same 1 s timer that drives the radio send. */
+static void snd_sensorsService(void)
+{
+    if(!snd_sensorsReady)
+    {
+        return;
+    }
+
+    /* 1) Read/calibrate each sensor. */
+    hsc_read_calib(&hsc_sensor);
+    abp2_read_calib(&abp2_sensor);
+    // ms5803_write_read_calib(&ms5803_sensor);
+    sdp33_read_calib(&sdp33_sensor);
+    sts41a_read_calib(&sts41a_sensor);
+    tmp117_read_calib(&tmp117_sensor);
+    bme690_read_calib(&bme690_sensor);
+    hyt939p_read_calib(&hyt_sensor);
+    abp2a_read_calib(&abp2a_sensor);
+
+    /* 2) Log the latest state. */
+    hsc_log(&hsc_sensor);
+    abp2_log(&abp2_sensor);
+    bme690_log(&bme690_sensor);
+    hyt939p_log(&hyt_sensor);
+    // ms5803_log(&ms5803_sensor);
+    sdp33_log(&sdp33_sensor);
+    sts41a_log(&sts41a_sensor);
+    tmp117_log(&tmp117_sensor);
+    abp2a_log(&abp2a_sensor);
+
+    uart_helper_write_line(snd_uart, "\r\n");
+
+    /* 3) Start conversion for the next cycle. */
+    abp2_write(&abp2_sensor);
+    bme690_write(&bme690_sensor);
+    hyt939p_write(&hyt_sensor);
+}
+
 void Subg_process(void)
 {
+    /* Bring sensors up once, on the first process pass. Done here (rather
+       than in Subg_init) so it runs in the same task context that services
+       them, and after the MAC/JDLLC are initialized. */
+    snd_sensorsInit();
+
     if(Subg_events & SUBG_START_EVT)
     {
         Jdllc_join();
@@ -340,6 +507,8 @@ void Subg_process(void)
 
     if(Subg_events & SUBG_SEND_EVT)
     {
+        /* Sample + log on the same 1 s tick, then transmit. */
+        snd_sensorsService();
         snd_send();
         Util_clearEvent(&Subg_events, SUBG_SEND_EVT);
     }
