@@ -1,0 +1,92 @@
+/**
+ * These arguments were used when this file was generated. They will be automatically applied on subsequent loads
+ * via the GUI or CLI. Run CLI with '--help' for additional information on how to override these arguments.
+ * @cliArgs --board "/ti/boards/LP_EM_CC1354P10_6" --device "CC1354P10RSK" --part "Default" --package "RSK" --rtos "freertos" --product "simplelink_cc13xx_cc26xx_sdk@8.33.00.16"
+ * @v2CliArgs --device "CC1354P10" --package "VQFN (RSK)" --board "/ti/boards/LP_EM_CC1354P10_6" --rtos "freertos" --product "simplelink_cc13xx_cc26xx_sdk@8.33.00.16"
+ * @versions {"tool":"1.21.1+3772"}
+ */
+
+/**
+ * Import the modules used in this configuration.
+ */
+const FreeRTOS   = scripting.addModule("/freertos/FreeRTOS");
+const CCFG       = scripting.addModule("/ti/devices/CCFG");
+const rfdesign   = scripting.addModule("/ti/devices/radioconfig/rfdesign");
+const NVS        = scripting.addModule("/ti/drivers/NVS");
+const NVS1       = NVS.addInstance();
+const RF         = scripting.addModule("/ti/drivers/RF");
+const UART2      = scripting.addModule("/ti/drivers/UART2", {}, false);
+const UART21     = UART2.addInstance();
+const Button     = scripting.addModule("/ti/drivers/apps/Button");
+const Button1    = Button.addInstance();
+const Button2    = Button.addInstance();
+const LED        = scripting.addModule("/ti/drivers/apps/LED");
+const LED1       = LED.addInstance();
+const LED2       = LED.addInstance();
+const Settings   = scripting.addModule("/ti/posix/freertos/Settings");
+const ti154stack = scripting.addModule("/ti/ti154stack/ti154stack");
+
+/**
+ * Write custom configuration values to the imported modules.
+ */
+CCFG.xoscCapArray             = true;
+CCFG.xoscCapArrayDelta        = 0xD5;
+CCFG.enableBootloader         = true;
+CCFG.enableBootloaderBackdoor = true;
+CCFG.dioBootloaderBackdoor    = 15;
+CCFG.levelBootloaderBackdoor  = "Active low";
+CCFG.ccfgTemplate.$name       = "ti_devices_CCFG_CCFGCC26XXTemplate0";
+
+rfdesign.rfDesign = "LP_EM_CC1354P10_6";
+
+NVS1.$name                    = "CONFIG_NVSINTERNAL";
+NVS1.internalFlash.$name      = "ti_drivers_nvs_NVSCC26XX0";
+NVS1.internalFlash.regionBase = 0x4E000;
+NVS1.internalFlash.regionSize = 0x8000;
+
+RF.$hardware = system.deviceData.board.components["SKY13317-373LF"];
+
+UART21.$name     = "CONFIG_UART2_0";
+UART21.$hardware = system.deviceData.board.components.XDS110UART;
+
+Button1.$hardware     = system.deviceData.board.components["BTN-1"];
+Button1.$name         = "CONFIG_BTN_LEFT";
+Button1.gpioPin.$name = "CONFIG_GPIO_BTN1";
+Button1.gpioPin.pull  = "Pull Up";
+
+Button2.$hardware     = system.deviceData.board.components["BTN-2"];
+Button2.$name         = "CONFIG_BTN_RIGHT";
+Button2.gpioPin.$name = "CONFIG_GPIO_BTN2";
+Button2.gpioPin.pull  = "Pull Up";
+
+LED1.$hardware     = system.deviceData.board.components.LED_RED;
+LED1.$name         = "CONFIG_LED_RED";
+LED1.gpioPin.$name = "CONFIG_GPIO_RLED";
+
+LED2.$hardware     = system.deviceData.board.components.LED_GREEN;
+LED2.$name         = "CONFIG_LED_GREEN";
+LED2.gpioPin.$name = "CONFIG_GPIO_GLED";
+
+ti154stack.rfDesign                           = "LP_EM_CC1354P10_6";
+ti154stack.lockProject                        = true;
+ti154stack.phyRegulation                      = "etsi";
+ti154stack.freqSub1                           = "freq863";
+ti154stack.radioConfig.codeExportConfig.$name = "ti_devices_radioconfig_code_export_param0";
+ti154stack.aesccmModule.$name                 = "CONFIG_AESCCM_0";
+ti154stack.ti154stackModule.$name             = "ti_ti154stack_ti154stack_config_mod0";
+
+/**
+ * Pinmux solution for unlocked pins/peripherals. This ensures that minor changes to the automatic solver in a future
+ * version of the tool will not impact the pinmux you originally saw.  These lines can be completely deleted in order to
+ * re-solve from scratch.
+ */
+RF.rfAntennaPin0.$suggestSolution  = "DIO_34";
+RF.rfAntennaPin1.$suggestSolution  = "DIO_3";
+RF.rfAntennaPin2.$suggestSolution  = "DIO_35";
+UART21.uart.$suggestSolution       = "UART0";
+UART21.uart.txPin.$suggestSolution = "boosterpack.4";
+UART21.uart.rxPin.$suggestSolution = "boosterpack.3";
+Button1.button.$suggestSolution    = "boosterpack.11";
+Button2.button.$suggestSolution    = "boosterpack.17";
+LED1.ledPin.$suggestSolution       = "DIO_6";
+LED2.ledPin.$suggestSolution       = "DIO_7";
