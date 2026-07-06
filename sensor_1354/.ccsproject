@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?ccsproject version="1.0"?>
+<projectOptions>
+	<ccsVariant value="50:Theia-based"/>
+	<ccsVersion value="70.5.1"/>
+	<deviceFamily value="TMS470"/>
+	<connection value="common/targetdb/connections/TIXDS110_Connection.xml"/>
+	<executableActions value=""/>
+	<createSlaveProjects value=""/>
+	<ignoreDefaultDeviceSettings value="true"/>
+	<ignoreDefaultCCSSettings value="true"/>
+	<templateProperties value="id=sensor_LP_EM_CC1354P10_6_freertos_ticlang.projectspec.sensor_1354,buildProfile=release,isHybrid=true"/>
+	<activeTargetConfiguration value="targetConfigs/CC1354P10.ccxml"/>
+	<isTargetConfigurationManual value="false"/>
+	<origin value="C:\ti\simplelink_cc13xx_cc26xx_sdk_8_33_00_16\examples\rtos\LP_EM_CC1354P10_6\ti154stack\sensor\freertos\ticlang\sensor_LP_EM_CC1354P10_6_freertos_ticlang.projectspec"/>
+	<filesToOpen value="README.html"/>
+</projectOptions>
